@@ -30,15 +30,16 @@ def category_for(path: Path) -> str | None:
     return next((name for name, extensions in CATEGORIES.items() if suffix in extensions), None)
 
 
-def unique_destination(destination: Path) -> Path:
-    """Choose a path that does not overwrite an existing file."""
-    if not destination.exists():
+def unique_destination(destination: Path, reserved: set[Path] | None = None) -> Path:
+    """Choose a path not present on disk or already reserved by this plan."""
+    reserved = reserved or set()
+    if not destination.exists() and destination not in reserved:
         return destination
 
     index = 1
     while True:
         candidate = destination.with_name(f"{destination.stem} ({index}){destination.suffix}")
-        if not candidate.exists():
+        if not candidate.exists() and candidate not in reserved:
             return candidate
         index += 1
 
@@ -50,13 +51,15 @@ def plan_organization(directory: Path) -> list[MovePlan]:
         raise NotADirectoryError(f"Not a directory: {directory}")
 
     plans = []
+    reserved_destinations: set[Path] = set()
     for source in sorted(directory.iterdir(), key=lambda item: item.name.casefold()):
         if not source.is_file() or source.is_symlink():
             continue
         category = category_for(source)
         if category is None:
             continue
-        destination = unique_destination(directory / category / source.name)
+        destination = unique_destination(directory / category / source.name, reserved_destinations)
+        reserved_destinations.add(destination)
         plans.append(MovePlan(source=source, destination=destination))
     return plans
 
