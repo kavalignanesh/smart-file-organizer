@@ -46,6 +46,22 @@ class OrganizerTests(unittest.TestCase):
         self.assertEqual(destination.read_text(encoding="utf-8"), "keep this")
         self.assertEqual(plans[0].destination.read_text(encoding="utf-8"), "new image")
 
+    def test_planned_destinations_do_not_collide(self):
+        existing = self.folder / "Images" / "photo.png"
+        existing.parent.mkdir()
+        existing.write_text("existing", encoding="utf-8")
+        (self.folder / "photo.png").write_text("first", encoding="utf-8")
+        (self.folder / "photo (1).png").write_text("second", encoding="utf-8")
+
+        plans = organize_directory(self.folder, apply=True)
+
+        self.assertEqual(len({plan.destination for plan in plans}), 2)
+        self.assertEqual(existing.read_text(encoding="utf-8"), "existing")
+        self.assertEqual(
+            {plan.destination.read_text(encoding="utf-8") for plan in plans},
+            {"first", "second"},
+        )
+
     def test_unsupported_files_and_subfolders_are_ignored(self):
         unknown = self.folder / "notes.xyz"
         child = self.folder / "child"
